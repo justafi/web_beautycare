@@ -127,7 +127,15 @@ export default function NewReservation() {
 
               <Card>
                 <h2 className="mb-3 text-2xl">3. Tanggal & waktu</h2>
-                <Field label="Tanggal" className="max-w-xs"><Input type="date" min={todayWIB()} max={maxDate} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+                <Field label="Tanggal" className="max-w-xs">
+                  <DatePicker
+                    min={todayWIB()}
+                    max={maxDate}
+                    value={date}
+                    onChange={(val) => val && setDate(val)}
+                    aria-label="Tanggal"
+                  />
+                </Field>
                 <p className="mb-2 mt-4 text-sm font-medium">Waktu tersedia <span className="font-normal text-mist">(durasi total {totalDuration} menit)</span></p>
                 {slotsLoading ? <Spinner label="Mencari slot…" /> : slotsError ? <ErrorState message={slotsError} onRetry={loadSlots} /> : slots.length === 0 ? (
                   <p className="rounded-xl bg-blush-50 p-4 text-sm text-mist">Tidak ada slot pada tanggal ini (salon tutup, libur, atau sudah penuh). Coba tanggal, terapis, atau kombinasi layanan lain.</p>
