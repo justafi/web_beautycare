@@ -89,7 +89,7 @@ export default function AdminReservations() {
       ) : (
         <>
           <Card className="overflow-x-auto p-0">
-            <table className="w-full min-w-[56rem] text-left text-sm">
+            <table className="w-full min-w-[66rem] text-left text-sm">
               <thead className="bg-blush-50 text-mist">
                 <tr>
                   <th className="px-4 py-3">
@@ -98,8 +98,13 @@ export default function AdminReservations() {
                     </button>
                   </th>
                   <th className="px-4 py-3">
+                    <button type="button" onClick={() => toggleSort('created_at')} className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-rose-700">
+                      Tanggal order <SortIcon col="created_at" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3">
                     <button type="button" onClick={() => toggleSort('date')} className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-rose-700">
-                      Jadwal <SortIcon col="date" />
+                      Tanggal kunjungan <SortIcon col="date" />
                     </button>
                   </th>
                   <th className="px-4 py-3">
@@ -118,8 +123,10 @@ export default function AdminReservations() {
                 {list.map((r) => (
                   <tr key={r.id}>
                     <td className="px-4 py-3 font-medium">{r.code}</td>
+                    <td className="px-4 py-3">{r.created_date ? <>{formatDate(r.created_date, false)}<br /><span className="text-mist">{r.created_time} WIB</span></> : '-'}</td>
                     <td className="px-4 py-3">{formatDate(r.date, false)}<br /><span className="text-mist">{r.start_time}–{r.end_time}</span></td>
-                    <td className="px-4 py-3">{r.customer_name}</td><td className="px-4 py-3">{r.service_name}</td><td className="px-4 py-3">{r.staff_name}</td>
+                    <td className="px-4 py-3">{r.customer_name}</td>
+                    <td className="px-4 py-3">{r.items.length > 1 ? <ul className="space-y-0.5">{r.items.map((i) => <li key={i.service_id}>• {i.name}</li>)}</ul> : r.service_name}</td><td className="px-4 py-3">{r.staff_name}</td>
                     <td className="px-4 py-3"><StatusBadge status={r.status} /></td><td className="px-4 py-3"><PaymentBadge status={r.payment_status} /></td>
                     <td className="px-4 py-3">{actions(r)}</td>
                   </tr>
@@ -139,10 +146,16 @@ export default function AdminReservations() {
               <dl className="grid gap-3 sm:grid-cols-3">
                 <D k="Kode" v={r.code} /><D k="Status" v={<StatusBadge status={r.status} />} /><D k="Pembayaran" v={<PaymentBadge status={r.payment_status} />} />
                 <D k="Pelanggan" v={`${r.customer_name} (${r.customer_phone})`} /><D k="Email" v={r.customer_email} /><D k="Terapis" v={r.staff_name} />
-                <D k="Layanan" v={r.service_name} /><D k="Tanggal" v={formatDate(r.date)} /><D k="Jam" v={`${r.start_time} – ${r.end_time}`} />
-                <D k="Harga (snapshot)" v={rupiah(r.price)} /><D k="Diskon" v={rupiah(r.payment_discount)} /><D k="Total" v={rupiah(r.payment_total)} />
+                <D k="Tanggal order" v={r.created_date ? `${formatDate(r.created_date)}, ${r.created_time} WIB` : '-'} /><D k="Tanggal kunjungan" v={formatDate(r.date)} /><D k="Jam" v={`${r.start_time} – ${r.end_time}`} />
+                <D k="Harga total (snapshot)" v={rupiah(r.price)} /><D k="Diskon" v={rupiah(r.payment_discount)} /><D k="Total" v={rupiah(r.payment_total)} />
                 <D k="Metode" v={METHODS[r.payment_method] || '-'} />
               </dl>
+              <div>
+                <p className="mb-1 text-mist">Rincian layanan</p>
+                <ul className="divide-y divide-blush-100 rounded-xl bg-blush-50/60">
+                  {r.items.map((i) => <li key={i.service_id} className="flex flex-wrap justify-between gap-2 px-3 py-1.5"><span>{i.name} <span className="text-mist">· {i.duration_min} menit</span></span><span>{rupiah(i.price)}</span></li>)}
+                </ul>
+              </div>
               <div><p className="text-mist">Catatan</p><p className="rounded-xl bg-blush-50 p-3">{r.notes || 'Tidak ada catatan.'}</p></div>
               <div>
                 <p className="mb-1 text-mist">Riwayat status</p>
@@ -157,7 +170,7 @@ export default function AdminReservations() {
       </Modal>
       <ConfirmDialog open={!!confirm} onClose={() => setConfirm(null)} loading={busy} onConfirm={doStatus} danger={confirm?.to === 'cancelled'}
         confirmText={confirm?.to === 'cancelled' ? 'Ya, batalkan' : 'Ya, konfirmasi'} title={confirm?.to === 'cancelled' ? 'Batalkan reservasi?' : 'Konfirmasi reservasi?'}
-        message={confirm ? `${confirm.r.code} · ${confirm.r.customer_name} · ${confirm.r.service_name}, ${formatDate(confirm.r.date, false)} ${confirm.r.start_time}.` : ''} />
+        message={confirm ? `${confirm.r.code} · ${confirm.r.customer_name} · ${confirm.r.items.map((i) => i.name).join(', ')}, ${formatDate(confirm.r.date, false)} ${confirm.r.start_time}.` : ''} />
       <RescheduleModal reservation={resTarget} canChangeStaff onClose={() => setResTarget(null)} onDone={() => { setResTarget(null); reload(); }} />
     </>
   );
