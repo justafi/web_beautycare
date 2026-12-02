@@ -17,13 +17,13 @@ export default function RescheduleModal({ reservation, canChangeStaff, onClose, 
 
   useEffect(() => {
     if (!reservation || !canChangeStaff) return;
-    api.get('/staff').then((r) => setStaffList(r.data.staff.filter((s) => s.services.some((x) => x.id === reservation.service_id))));
+    api.get('/staff').then((r) => setStaffList(r.data.staff.filter((s) => reservation.service_ids.every((id) => s.services.some((x) => x.id === id)))));
   }, [reservation, canChangeStaff]);
 
   useEffect(() => {
     if (!reservation) return;
     setLoading(true); setTime('');
-    api.get('/slots', { params: { service_id: reservation.service_id, staff_id: staffId, date, exclude_id: reservation.id } })
+    api.get('/slots', { params: { service_ids: reservation.service_ids, staff_id: staffId, date, exclude_id: reservation.id } })
       .then((r) => setSlots(r.data.slots)).catch((e) => toast.error(parseError(e).message)).finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reservation, date, staffId]);

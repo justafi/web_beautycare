@@ -69,9 +69,9 @@ web_beautycare-main/
 | Role | Fitur & Hak Akses |
 | :--- | :--- |
 | **Publik (Tanpa Login)** | • Melihat halaman *landing*, profil salon, fasilitas, galeri, testimoni, dan jam operasional.<br>• Mencari & memfilter katalog layanan berdasarkan nama atau kategori.<br>• Melihat daftar terapis beserta spesialisasi dan layanan yang dikuasai.<br>• Mengecek slot waktu yang tersedia (*live slot checker*) sebelum login. |
-| **Pelanggan (`customer`)** | • Registrasi akun pelanggan & login.<br>• Membuat reservasi baru (memilih layanan, preferensi terapis/otomatis, tanggal, slot jam, dan catatan).<br>• Memantau status layanan secara *visual tracker* (`Menunggu` → `Dikonfirmasi` → `Berlangsung` → `Selesai`).<br>• Mengubah jadwal (*reschedule*) dan membatalkan reservasi sesuai batas waktu aturan salon.<br>• Melihat kalender jadwal aktif, riwayat reservasi, serta mengelola profil/email/password. |
+| **Pelanggan (`customer`)** | • Registrasi akun pelanggan & login.<br>• Membuat reservasi baru (memilih **satu atau beberapa layanan**, preferensi terapis/otomatis, tanggal, slot jam, dan catatan) lalu membayar online via **Midtrans Snap** (QRIS, e-wallet, transfer bank, kartu).<br>• Memantau status layanan secara *visual tracker* (`Menunggu` → `Dikonfirmasi` → `Berlangsung` → `Selesai`).<br>• Mengubah jadwal (*reschedule*) dan membatalkan reservasi sesuai batas waktu aturan salon.<br>• Melihat kalender jadwal aktif, riwayat reservasi, serta mengelola profil/email/password. |
 | **Staf / Terapis (`staff`)** | • Melihat ringkasan jumlah pelayanan hari ini dan minggu ini.<br>• Melihat daftar agenda pelayanan harian beserta detail catatan pelanggan.<br>• Memperbarui status tahapan layanan (`Konfirmasi` → `Mulai Layanan` → `Selesaikan`).<br>• Mengelola jam istirahat pribadi (*break time*) jika diberi izin oleh Admin. |
-| **Admin (`admin`)** | • **Dashboard Analitik:** Kartu statistik, grafik batang reservasi (14 hari / 6 bulan), layanan terpopuler, dan jadwal hari ini.<br>• **Manajemen Reservasi:** Cari, filter multi-kriteria, konfirmasi, batalkan, ubah jadwal/terapis, dan lihat *audit log* riwayat status.<br>• **Manajemen Layanan:** CRUD layanan, unggah foto ke *object storage*, dan *soft-deactivation* jika layanan sudah pernah dipesan.<br>• **Manajemen Staf:** Buat akun staf, atur spesialisasi layanan, jadwal kerja mingguan, dan jam istirahat.<br>• **Jam Operasional & Aturan:** Atur jam buka per hari, interval slot, batas waktu *cancel/reschedule*, dan daftar hari libur.<br>• **Rekap Transaksi:** Catat pembayaran manual (Tunai, QRIS, Transfer, Kartu), diskon, status lunas/*refund*, dan **Ekspor CSV**. |
+| **Admin (`admin`)** | • **Dashboard Analitik:** Kartu statistik, grafik batang reservasi (14 hari / 6 bulan), layanan terpopuler, dan jadwal hari ini.<br>• **Manajemen Reservasi:** Tabel menampilkan **Tanggal order** (kapan reservasi dibuat) dan **Tanggal kunjungan**. Cari, filter multi-kriteria, konfirmasi, batalkan, ubah jadwal/terapis, dan lihat *audit log* riwayat status.<br>• **Manajemen Layanan:** CRUD layanan, unggah foto ke *object storage*, dan *soft-deactivation* jika layanan sudah pernah dipesan.<br>• **Manajemen Staf:** Buat akun staf, atur spesialisasi layanan, jadwal kerja mingguan, dan jam istirahat.<br>• **Jam Operasional & Aturan:** Atur jam buka per hari, interval slot, batas waktu *cancel/reschedule*, dan daftar hari libur.<br>• **Rekap Transaksi:** Pembayaran Midtrans masuk otomatis (webhook); pembayaran tunai/lainnya dicatat manual. Diskon, status lunas/*refund*, kolom Tanggal order & Tanggal kunjungan, dan **Ekspor Excel**. |
 
 ---
 
@@ -88,7 +88,8 @@ erDiagram
     staff_profiles ||--o{ staff_schedules : "memiliki jadwal kerja"
     staff_profiles ||--o{ staff_breaks : "memiliki jam istirahat"
     staff_profiles ||--o{ reservations : "melayani"
-    services ||--o{ reservations : "dipesan dalam"
+    services ||--o{ reservation_items : "dipesan dalam"
+    reservations ||--|{ reservation_items : "berisi 1..5 layanan"
     reservations ||--|| payments : "memiliki tagihan"
     reservations ||--o{ reservation_status_history : "mencatat log status"
 
@@ -156,7 +157,8 @@ erDiagram
         string service_name_snapshot
         numeric price_snapshot
         int duration_snapshot
-        timestamptz start_at
+        timestamptz created_at "tanggal order"
+        timestamptz start_at "tanggal kunjungan"
         timestamptz end_at
         string status "pending | confirmed | in_progress | completed | cancelled"
         text notes
@@ -170,11 +172,26 @@ erDiagram
         string method "cash | transfer | qris | card | other"
         string status "unpaid | paid | refunded"
         timestamptz paid_at
+        string midtrans_order_id
+        string midtrans_transaction_id
+        string midtrans_payment_type
+    }
+    reservation_items {
+        uuid id PK
+        uuid reservation_id FK
+        uuid service_id FK
+        int position
+        string service_name_snapshot
+        numeric price_snapshot
+        int duration_snapshot
     }
 ```
 
+> Pada reservasi multi-layanan, `reservations.service_name_snapshot` berisi nama digabung ("A + B"), `price_snapshot` = total harga, `duration_snapshot` = total durasi, dan `service_id` = layanan pertama. Rincian per layanan ada di `reservation_items`.
+
 ### Fungsi RPC & Constraint Penting di PostgreSQL
-- `get_available_slots(p_service, p_staff, p_date, p_exclude)`: Menghitung slot jam yang tersedia secara akurat di sisi database.
+- `get_available_slots(p_service, p_staff, p_date, p_exclude)`: Menghitung slot jam yang tersedia secara akurat di sisi database (1 layanan).
+- `get_available_slots_multi(p_services[], ...)`, `create_reservation_multi(...)`, `reschedule_reservation_multi(...)`: versi multi-layanan (durasi = total durasi; terapis harus menguasai semua layanan). Didefinisikan di `supabase/migrations/002_multi_service_midtrans.sql`.
 - `create_reservation(...)` & `reschedule_reservation(...)`: Menjalankan pembuatan dan perubahan jadwal dalam transaksi atomik.
 - `change_status(p_id, p_to, p_note)`: Memvalidasi transisi status reservasi dan otomatis mencatat riwayat ke `reservation_status_history`.
 - **Exclusion Constraint (`23P01`):** Mencegah seorang staf memiliki dua reservasi aktif pada rentang waktu (`tstzrange(start_at, end_at)`) yang beririsan.
@@ -242,6 +259,11 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-public-key
 SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-secret-key
 
+# Midtrans (Wajib untuk pembayaran online) — Dashboard Midtrans → Settings → Access Keys
+MIDTRANS_SERVER_KEY=SB-Mid-server-xxxxxxxx
+MIDTRANS_CLIENT_KEY=SB-Mid-client-xxxxxxxx
+MIDTRANS_IS_PRODUCTION=false
+
 # Konfigurasi Web Push VAPID & Redis Worker (Untuk modul notifikasi)
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=your-vapid-public-key
 VAPID_PRIVATE_KEY=your-vapid-private-key
@@ -252,6 +274,9 @@ REDIS_URL=redis://localhost:6379
 ---
 
 ## 8. Inisialisasi Database, Seeding & Pengujian
+
+0. **Migrasi multi-layanan & Midtrans:**
+   Jalankan `supabase/migrations/002_multi_service_midtrans.sql` di SQL Editor Supabase (setelah migrasi awal). Aman dijalankan ulang.
 
 1. **Migrasi Skema Database:**
    Jalankan file SQL migrasi pada SQL Editor Supabase untuk membuat tabel, fungsi RPC (`get_available_slots`, `create_reservation`, `change_status`, `reschedule_reservation`), kebijakan RLS, dan bucket storage `assets`.
@@ -281,3 +306,16 @@ REDIS_URL=redis://localhost:6379
    Masukkan *Public Key* dan *Private Key* ke dalam `.env.local`.
 2. **Menjalankan Redis & Background Worker:**
    Pastikan *instance* Redis aktif, lalu jalankan proses worker secara terpisah untuk memproses antrean notifikasi reservasi.
+
+---
+
+## 10. Pembayaran Midtrans (Snap)
+
+Alur: pelanggan membuat reservasi → `POST /api/payments/midtrans/token` membuat transaksi Snap (nominal diambil dari database, bukan dari browser) → popup Snap terbuka → Midtrans memanggil webhook `POST /api/payments/midtrans/notification` (signature SHA-512 diverifikasi) → status `payments` otomatis menjadi *Lunas*. Setelah popup ditutup, klien juga memanggil `/api/payments/midtrans/sync` yang menarik status langsung dari Midtrans, jadi status tetap benar walau webhook belum sampai.
+
+1. Isi `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`, `MIDTRANS_IS_PRODUCTION` di `.env.local` / Environment Variables Vercel (key *Sandbox* dulu).
+2. Di Midtrans Dashboard → Settings → Payment → **Payment Notification URL**, isi `https://<domain-anda>/api/payments/midtrans/notification`.
+3. Uji dengan simulator sandbox Midtrans (https://simulator.sandbox.midtrans.com). Webhook tidak bisa menjangkau `localhost`; gunakan tunnel (ngrok) atau andalkan tombol/alur *sync*.
+4. Saat go-live: ganti ke key Production dan set `MIDTRANS_IS_PRODUCTION=true`.
+
+Catatan: pembayaran lunas **tidak** otomatis mengubah status reservasi menjadi *Dikonfirmasi*; konfirmasi tetap oleh admin.

@@ -71,7 +71,7 @@ export default function AdminPayments() {
   const sum = data?.summary;
   return (
     <>
-      <PageHeader title="Rekap transaksi" subtitle="Pembayaran dicatat manual oleh admin (belum ada payment gateway). Pendapatan aktual hanya dari status Lunas."
+      <PageHeader title="Rekap transaksi" subtitle="Pembayaran online masuk otomatis via Midtrans; pembayaran tunai/lainnya dicatat manual oleh admin. Pendapatan aktual hanya dari status Lunas."
         actions={<Button variant="outline" loading={exporting} onClick={exportExcel}><Download className="h-4 w-4" />Ekspor Excel</Button>} />
       <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Wallet} label="Pendapatan aktual" value={sum ? rupiah(sum.revenue) : '–'} hint="Hanya pembayaran lunas" />
@@ -90,7 +90,7 @@ export default function AdminPayments() {
       ) : (
         <>
           <Card className="overflow-x-auto p-0">
-            <table className="w-full min-w-[52rem] text-left text-sm">
+            <table className="w-full min-w-[62rem] text-left text-sm">
               <thead className="bg-blush-50 text-mist">
                 <tr>
                   <th className="px-4 py-3">
@@ -99,8 +99,13 @@ export default function AdminPayments() {
                     </button>
                   </th>
                   <th className="px-4 py-3">
+                    <button type="button" onClick={() => toggleSort('created_date')} className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-rose-700">
+                      Tanggal order <SortIcon col="created_date" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3">
                     <button type="button" onClick={() => toggleSort('date')} className="inline-flex items-center gap-1 font-semibold transition-colors hover:text-rose-700">
-                      Tanggal <SortIcon col="date" />
+                      Tanggal kunjungan <SortIcon col="date" />
                     </button>
                   </th>
                   <th className="px-4 py-3">
@@ -124,7 +129,7 @@ export default function AdminPayments() {
               <tbody className="divide-y divide-blush-100">
                 {list.map((p) => (
                   <tr key={p.id}>
-                    <td className="px-4 py-3 font-medium">{p.code}</td><td className="px-4 py-3">{formatDate(p.date, false)}</td><td className="px-4 py-3">{p.customer_name}</td><td className="px-4 py-3">{p.service_name}</td>
+                    <td className="px-4 py-3 font-medium">{p.code}</td><td className="px-4 py-3">{p.created_date ? <>{formatDate(p.created_date, false)}<br /><span className="text-mist">{p.created_time} WIB</span></> : '-'}</td><td className="px-4 py-3">{formatDate(p.date, false)}</td><td className="px-4 py-3">{p.customer_name}</td><td className="px-4 py-3">{p.service_name}</td>
                     <td className="px-4 py-3 text-right">{rupiah(p.amount)}</td><td className="px-4 py-3 text-right">{rupiah(p.discount)}</td><td className="px-4 py-3 text-right font-medium">{rupiah(p.total)}</td>
                     <td className="px-4 py-3">{METHODS[p.method] || '-'}</td><td className="px-4 py-3"><PaymentBadge status={p.status} /></td>
                     <td className="px-4 py-3 text-right"><Button size="sm" variant={p.status === 'unpaid' ? 'primary' : 'ghost'} onClick={() => open(p)}>{p.status === 'unpaid' ? 'Catat bayar' : 'Ubah'}</Button></td>

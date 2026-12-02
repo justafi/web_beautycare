@@ -45,14 +45,21 @@ const weekRange = (date) => {
 };
 const uid = async () => (await sb().auth.getSession()).data.session?.user?.id || null;
 
-const RES_SELECT = '*, staff:staff_profiles(name, photo_path), payment:payments(id, status, total, discount, method, paid_at, amount, note)';
+const RES_SELECT = '*, staff:staff_profiles(name, photo_path), payment:payments(id, status, total, discount, method, paid_at, amount, note), items:reservation_items(service_id, position, service_name_snapshot, price_snapshot, duration_snapshot)';
 function mapRes(r) {
   const pay = Array.isArray(r.payment) ? r.payment[0] : r.payment;
   const s = wib(r.start_at);
   const e = wib(r.end_at);
+  const c = r.created_at ? wib(r.created_at) : null;
+  const items = (r.items || []).slice().sort((a, b) => a.position - b.position).map((i) => ({
+    service_id: i.service_id, name: i.service_name_snapshot, price: Number(i.price_snapshot), duration_min: i.duration_snapshot,
+  }));
   return {
     id: r.id, code: r.code, customer_id: r.customer_id, staff_id: r.staff_id, service_id: r.service_id,
     status: r.status, notes: r.notes, service_name: r.service_name_snapshot, price: Number(r.price_snapshot),
+    items: items.length ? items : [{ service_id: r.service_id, name: r.service_name_snapshot, price: Number(r.price_snapshot), duration_min: r.duration_snapshot }],
+    service_ids: items.length ? items.map((i) => i.service_id) : [r.service_id],
+    created_at: r.created_at, created_date: c?.date, created_time: c?.time,
     duration_min: r.duration_snapshot, date: s.date, start_time: s.time, end_time: e.time, start_at: r.start_at,
     customer_name: r.customer_name, customer_phone: r.customer_phone, customer_email: r.customer_email,
     staff_name: r.staff?.name, staff_photo: assetUrl(r.staff?.photo_path),
@@ -140,8 +147,9 @@ on('GET', '/staff', async () => {
   };
 });
 on('GET', '/slots', async ({ params }) => {
-  const { data, error } = await sb().rpc('get_available_slots', {
-    p_service: params.service_id, p_staff: params.staff_id || null, p_date: params.date, p_exclude: params.exclude_id || null,
+  const ids = params.service_ids ? [].concat(params.service_ids) : [params.service_id];
+  const { data, error } = await sb().rpc('get_available_slots_multi', {
+    p_services: ids, p_staff: params.staff_id || null, p_date: params.date, p_exclude: params.exclude_id || null,
   });
   check(error);
   return { date: params.date, slots: data.map((s) => ({ time: hm(s.slot), staff_ids: s.staff_ids })) };
@@ -166,8 +174,8 @@ on('PUT', '/auth/me/password', async ({ body }) => {
 });
 
 on('POST', '/reservations', async ({ body }) => {
-  const { data, error } = await sb().rpc('create_reservation', {
-    p_service: body.service_id, p_staff: body.staff_id || null, p_date: body.date, p_time: body.time, p_notes: body.notes || null,
+  const { data, error } = await sb().rpc('create_reservation_multi', {
+    p_services: body.service_ids, p_staff: body.staff_id || null, p_date: body.date, p_time: body.time, p_notes: body.notes || null,
   });
   check(error);
   return { reservation: await fetchReservation(data) };
@@ -191,7 +199,11 @@ on('GET', '/reservations', async ({ params: p }) => {
   if (p.q) { const s = clean(p.q); q = q.or(`code.ilike.%${s}%,customer_name.ilike.%${s}%`); }
   if (p.from) q = q.gte('start_at', startOf(p.from));
   if (p.to) q = q.lte('start_at', endOf(p.to));
-  if (p.service_id) q = q.eq('service_id', p.service_id);
+  if (p.service_id) {
+    const it = await sb().from('reservation_items').select('reservation_id').eq('service_id', p.service_id).limit(10000);
+    check(it.error);
+    q = q.in('id', it.data.length ? it.data.map((x) => x.reservation_id) : ['00000000-0000-0000-0000-000000000000']);
+  }
   if (p.staff_id) q = q.eq('staff_id', p.staff_id);
   if (p.status) q = q.eq('status', p.status);
   if (p.payment_status) q = q.eq('payment.status', p.payment_status);
@@ -215,7 +227,7 @@ const changeStatus = async (id, to, note) => {
 on('PATCH', '/reservations/([^/]+)/status', ({ args, body }) => changeStatus(args[0], body.status, body.note));
 on('POST', '/reservations/([^/]+)/cancel', ({ args, body }) => changeStatus(args[0], 'cancelled', body?.note || 'Dibatalkan'));
 on('PATCH', '/reservations/([^/]+)/reschedule', async ({ args, body }) => {
-  const { error } = await sb().rpc('reschedule_reservation', { p_id: args[0], p_date: body.date, p_time: body.time, p_staff: body.staff_id || null });
+  const { error } = await sb().rpc('reschedule_reservation_multi', { p_id: args[0], p_date: body.date, p_time: body.time, p_staff: body.staff_id || null });
   check(error);
   return { reservation: await fetchReservation(args[0]) };
 });
@@ -277,9 +289,9 @@ on('GET', '/admin/dashboard', async ({ params }) => {
   check(paid.error);
   const revenue = paid.data.reduce((a, p) => a + Number(p.total), 0);
 
-  const all = await sb().from('reservations').select('start_at, service_name_snapshot').neq('status', 'cancelled').limit(10000);
+  const all = await sb().from('reservations').select('start_at').neq('status', 'cancelled').limit(10000);
   check(all.error);
-  const rows = all.data.map((r) => ({ date: wib(r.start_at).date, name: r.service_name_snapshot }));
+  const rows = all.data.map((r) => ({ date: wib(r.start_at).date }));
   let chart;
   if (period === 'daily') {
     const from = addDays(today, -13);
@@ -293,8 +305,10 @@ on('GET', '/admin/dashboard', async ({ params }) => {
     rows.forEach((r) => { const k = r.date.slice(0, 7); m[k] = (m[k] || 0) + 1; });
     chart = months.map((k) => ({ label: k, total: m[k] || 0 }));
   }
+  const itemsQ = await sb().from('reservation_items').select('service_name_snapshot, reservation:reservations!inner(status)').neq('reservation.status', 'cancelled').limit(10000);
+  check(itemsQ.error);
   const pop = {};
-  rows.forEach((r) => { pop[r.name] = (pop[r.name] || 0) + 1; });
+  itemsQ.data.forEach((r) => { pop[r.service_name_snapshot] = (pop[r.service_name_snapshot] || 0) + 1; });
   const popular = Object.entries(pop).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, total]) => ({ name, total }));
 
   const sched = await sb().from('reservations').select(RES_SELECT).gte('start_at', startOf(today)).lte('start_at', endOf(today))
@@ -341,7 +355,9 @@ on('PATCH', '/admin/services/([^/]+)/active', async ({ args, body }) => {
 on('DELETE', '/admin/services/([^/]+)', async ({ args }) => {
   const used = await sb().from('reservations').select('id', { count: 'exact', head: true }).eq('service_id', args[0]);
   check(used.error);
-  if ((used.count || 0) > 0) {
+  const usedItems = await sb().from('reservation_items').select('id', { count: 'exact', head: true }).eq('service_id', args[0]);
+  check(usedItems.error);
+  if ((used.count || 0) + (usedItems.count || 0) > 0) {
     const { error } = await sb().from('services').update({ is_active: false }).eq('id', args[0]);
     check(error);
     return { message: 'Layanan sudah pernah direservasi, sehingga dinonaktifkan (bukan dihapus).', deactivated: true };
@@ -430,7 +446,8 @@ const payRow = (r) => {
   const pay = Array.isArray(r.payment) ? r.payment[0] : r.payment;
   return {
     id: pay.id, reservation_id: r.id, code: r.code, customer_name: r.customer_name, service_name: r.service_name_snapshot,
-    reservation_status: r.status, date: wib(r.start_at).date, amount: Number(pay.amount), discount: Number(pay.discount),
+    reservation_status: r.status, date: wib(r.start_at).date, created_date: r.created_at ? wib(r.created_at).date : null,
+    created_time: r.created_at ? wib(r.created_at).time : null, amount: Number(pay.amount), discount: Number(pay.discount),
     total: Number(pay.total), method: pay.method, status: pay.status, paid_at: pay.paid_at, note: pay.note,
   };
 };
@@ -489,7 +506,7 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
   };
 
   /* ── Row 1: title ─────────────────────── */
-  ws.mergeCells('A1:L1');
+  ws.mergeCells('A1:M1');
   const titleCell = ws.getCell('A1');
   titleCell.value = 'LAPORAN REKAP TRANSAKSI — BEAUTYCARE';
   titleCell.font = { bold: true, size: 14, color: { argb: ROSE } };
@@ -497,7 +514,7 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
   ws.getRow(1).height = 30;
 
   /* ── Row 2: filter info ────────────────── */
-  ws.mergeCells('A2:L2');
+  ws.mergeCells('A2:M2');
   const infoCell = ws.getCell('A2');
   const period = p.from || p.to ? `${p.from || '...'} s/d ${p.to || '...'}` : 'Semua Periode';
   const parts = [`Periode: ${period}`];
@@ -512,9 +529,9 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
   ws.getRow(3).height = 8;
 
   /* ── Row 4: header ─────────────────────── */
-  const headers = ['No', 'Kode Reservasi', 'Tanggal', 'Pelanggan', 'Layanan', 'Harga', 'Diskon', 'Total', 'Metode', 'Status', 'Dibayar Pada', 'Catatan'];
-  const centerCols = new Set([1, 2, 3, 9, 10]);
-  const rightCols = new Set([6, 7, 8]);
+  const headers = ['No', 'Kode Reservasi', 'Tanggal Order', 'Tanggal Kunjungan', 'Pelanggan', 'Layanan', 'Harga', 'Diskon', 'Total', 'Metode', 'Status', 'Dibayar Pada', 'Catatan'];
+  const centerCols = new Set([1, 2, 3, 4, 10, 11]);
+  const rightCols = new Set([7, 8, 9]);
   const headerRow = ws.getRow(4);
   headerRow.height = 26;
   headers.forEach((h, i) => {
@@ -535,6 +552,7 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
     const vals = [
       idx + 1,
       r.code,
+      r.created_date ? `${formatDate(r.created_date, false)} ${r.created_time}` : '-',
       formatDate(r.date, false),
       r.customer_name,
       r.service_name,
@@ -551,12 +569,12 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
       c.value = v;
       c.border = border;
       const colIdx = ci + 1;
-      c.alignment = { vertical: 'middle', horizontal: centerCols.has(colIdx) ? 'center' : rightCols.has(colIdx) ? 'right' : 'left', wrapText: colIdx === 12 };
-      if ([6, 7, 8].includes(colIdx)) c.numFmt = rupiahFmt;
-      if (colIdx === 10 && statusColor[r.status]) c.font = { color: { argb: statusColor[r.status] }, bold: true };
+      c.alignment = { vertical: 'middle', horizontal: centerCols.has(colIdx) ? 'center' : rightCols.has(colIdx) ? 'right' : 'left', wrapText: colIdx === 13 };
+      if ([7, 8, 9].includes(colIdx)) c.numFmt = rupiahFmt;
+      if (colIdx === 11 && statusColor[r.status]) c.font = { color: { argb: statusColor[r.status] }, bold: true };
     });
     if (idx % 2 === 1) {
-      for (let ci = 1; ci <= 12; ci++) {
+      for (let ci = 1; ci <= 13; ci++) {
         row.getCell(ci).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: STRIPE } };
       }
     }
@@ -565,18 +583,18 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
   /* ── Total row ─────────────────────────── */
   const totalRowNum = dataStart + rows.length;
   const totalRow = ws.getRow(totalRowNum);
-  ws.mergeCells(`A${totalRowNum}:E${totalRowNum}`);
+  ws.mergeCells(`A${totalRowNum}:F${totalRowNum}`);
   const totalLabel = totalRow.getCell(1);
   totalLabel.value = 'TOTAL KESELURUHAN';
   totalLabel.font = { bold: true };
   totalLabel.alignment = { vertical: 'middle', horizontal: 'center' };
   const thickBorder = { style: 'medium', color: { argb: ROSE600 } };
-  for (let ci = 1; ci <= 12; ci++) {
+  for (let ci = 1; ci <= 13; ci++) {
     const c = totalRow.getCell(ci);
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOTAL_BG } };
     c.font = { bold: true };
     c.border = { top: thickBorder, bottom: thickBorder, left: thinBorder, right: thinBorder };
-    if ([6, 7, 8].includes(ci)) {
+    if ([7, 8, 9].includes(ci)) {
       const col = String.fromCharCode(64 + ci);
       c.value = { formula: `SUM(${col}${dataStart}:${col}${totalRowNum - 1})` };
       c.numFmt = rupiahFmt;
@@ -610,12 +628,12 @@ on('GET', '/admin/payments/export\\.xlsx', async ({ params: p }) => {
   });
 
   /* ── Column widths (auto-fit) ──────────── */
-  const colWidths = [5, 18, 20, 22, 24, 16, 14, 16, 14, 16, 22, 28];
+  const colWidths = [5, 18, 22, 20, 22, 30, 16, 14, 16, 14, 16, 22, 28];
   ws.columns.forEach((col, i) => { if (colWidths[i]) col.width = colWidths[i]; });
 
   /* ── Freeze pane & auto filter ─────────── */
   ws.views = [{ state: 'frozen', ySplit: 4 }];
-  ws.autoFilter = { from: 'A4', to: 'L4' };
+  ws.autoFilter = { from: 'A4', to: 'M4' };
 
   const buffer = await wb.xlsx.writeBuffer();
   return new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
