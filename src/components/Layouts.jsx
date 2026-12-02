@@ -29,13 +29,24 @@ export function PublicLayout({ children }) {
   const router = useRouter();
   const nav = (to) => router.push(to);
   useEffect(() => setOpen(false), [pathname]);
-  useEffect(() => { api.get('/salon').then((r) => setSalon(r.data)).catch(() => {}); }, []);
-  const link = ({ isActive }) => cx('rounded-full px-3 py-1.5 text-sm', isActive ? 'bg-blush-100 text-rose-700' : 'text-mist hover:text-charcoal');
+  useEffect(() => { api.get('/salon').then((r) => setSalon(r.data)).catch(() => { }); }, []);
+
+  const link = ({ isActive }) => cx('rounded-full px-3 py-1.5 text-sm transition-colors', isActive ? 'bg-blush-100 text-rose-700 font-medium' : 'text-mist hover:text-charcoal');
+  const mobileLink = ({ isActive }) => cx(
+    'block w-full rounded-2xl px-4 py-2.5 text-sm font-medium transition-colors',
+    isActive ? 'bg-blush-100 text-rose-700' : 'text-mist hover:bg-blush-50 hover:text-charcoal'
+  );
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b border-blush-100 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Logo />
+          <div className="flex items-center gap-2">
+            <button className="-ml-2 rounded-full p-2 md:hidden" onClick={() => setOpen(true)} aria-label="Buka menu" aria-expanded={open}>
+              <Menu className="h-6 w-6" />
+            </button>
+            <Logo />
+          </div>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Navigasi utama">
             {PUBLIC_LINKS.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} className={link}>{l}</NavLink>)}
           </nav>
@@ -52,29 +63,46 @@ export function PublicLayout({ children }) {
               </>
             )}
           </div>
-          <button className="rounded-full p-2 md:hidden" onClick={() => setOpen((o) => !o)} aria-label="Buka menu" aria-expanded={open}>
-            {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
         </div>
-        {open && (
-          <div className="space-y-1 border-t border-blush-100 px-4 py-3 md:hidden">
-            {PUBLIC_LINKS.map(([to, l]) => <NavLink key={to} to={to} end={to === '/'} className={link}>{l}</NavLink>)}
-            <div className="flex gap-2 pt-2">
+      </header>
+
+      {/* Mobile Side Drawer (Sisi Kiri) */}
+      {open && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-charcoal/40 backdrop-blur-[1px]" onClick={() => setOpen(false)} />
+          <aside className="relative flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-soft">
+            <div className="flex items-center justify-between border-b border-blush-100 px-5 py-4">
+              <Logo />
+              <button onClick={() => setOpen(false)} aria-label="Tutup menu" className="rounded-full p-1.5 text-mist hover:bg-blush-50 hover:text-charcoal">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Navigasi mobile">
+              {PUBLIC_LINKS.map(([to, l]) => (
+                <NavLink key={to} to={to} end={to === '/'} className={mobileLink}>
+                  {l}
+                </NavLink>
+              ))}
+            </nav>
+
+            <div className="mt-auto space-y-2 border-t border-blush-100 p-4">
               {user ? (
                 <>
-                  <Button size="sm" variant="soft" onClick={() => nav(homeFor(user.role))}>Dashboard</Button>
-                  <Button size="sm" variant="ghost" onClick={() => { logout(); nav('/'); }}>Keluar</Button>
+                  <Button size="sm" variant="soft" className="w-full justify-center" onClick={() => nav(homeFor(user.role))}>Dashboard</Button>
+                  <Button size="sm" variant="outline" className="w-full justify-center" onClick={() => { logout(); nav('/'); }}>Keluar</Button>
                 </>
               ) : (
                 <>
-                  <Button size="sm" variant="outline" onClick={() => nav('/masuk')}>Masuk</Button>
-                  <Button size="sm" onClick={() => nav('/daftar')}>Daftar</Button>
+                  <Button size="sm" variant="outline" className="w-full justify-center" onClick={() => nav('/masuk')}>Masuk</Button>
+                  <Button size="sm" className="w-full justify-center" onClick={() => nav('/daftar')}>Daftar</Button>
                 </>
               )}
             </div>
-          </div>
-        )}
-      </header>
+          </aside>
+        </div>
+      )}
+
       <main className="flex-1">{children}</main>
       <Footer salon={salon} />
     </div>
@@ -160,12 +188,12 @@ export function DashboardLayout({ role, children }) {
   const items = MENUS[role];
   const item = ({ isActive }) => cx('flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium', isActive ? 'bg-blush-100 text-rose-700' : 'text-mist hover:bg-blush-50 hover:text-charcoal');
   const sidebar = (
-    <div className="flex min-h-full flex-col">
+    <div className="flex h-full min-h-full flex-col">
       <div className="px-5 pb-3 pt-5"><Logo to="/" /><p className="mt-1 text-xs text-mist">{TITLES[role]}</p></div>
-      <nav className="space-y-1 px-3" aria-label="Menu dashboard">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Menu dashboard">
         {items.map(([to, label, Icon, end]) => <NavLink key={to} to={to} end={end} className={item}><Icon className="h-4 w-4" aria-hidden />{label}</NavLink>)}
       </nav>
-      <div className="mt-6 border-t border-blush-100 p-4">
+      <div className="mt-auto border-t border-blush-100 p-4">
         <p className="truncate text-sm font-medium">{user?.name}</p>
         <p className="truncate text-xs text-mist">{user?.email}</p>
         <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => { logout(); nav('/'); }}><LogOut className="h-4 w-4" />Keluar</Button>
@@ -175,14 +203,14 @@ export function DashboardLayout({ role, children }) {
   return (
     <div className="min-h-dvh lg:flex">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r border-blush-100 bg-white lg:block">{sidebar}</aside>
-      <div className="flex items-center justify-between border-b border-blush-100 bg-white px-4 py-3 lg:hidden">
+      <div className="flex items-center gap-2 border-b border-blush-100 bg-white px-4 py-3 lg:hidden">
+        <button onClick={() => setOpen(true)} aria-label="Buka menu" className="-ml-2 rounded-full p-2"><Menu className="h-6 w-6" /></button>
         <Logo to="/" />
-        <button onClick={() => setOpen(true)} aria-label="Buka menu" className="rounded-full p-2"><Menu className="h-6 w-6" /></button>
       </div>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-charcoal/40" onClick={() => setOpen(false)} />
-          <aside className="relative h-full w-72 max-w-[85vw] bg-white shadow-soft">
+          <aside className="relative flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-soft">
             <button onClick={() => setOpen(false)} aria-label="Tutup menu" className="absolute right-3 top-3 rounded-full p-2"><X className="h-5 w-5" /></button>
             {sidebar}
           </aside>
