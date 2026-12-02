@@ -1,6 +1,6 @@
 'use client';
-import { CalendarDays, CalendarPlus, ClipboardList, Clock, History, LayoutDashboard, LogOut, Menu, Receipt, Scissors, Settings, Sparkles, UserCircle, Users, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CalendarDays, CalendarPlus, ChevronDown, ClipboardList, Clock, History, LayoutDashboard, LogOut, Menu, Receipt, Scissors, Settings, Sparkles, User, UserCircle, Users, X } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { api } from '../api/client.js';
@@ -20,6 +20,174 @@ function NavLink({ to, end, className, children }) {
 }
 
 const PUBLIC_LINKS = [['/', 'Beranda'], ['/profil', 'Profil'], ['/layanan', 'Layanan'], ['/terapis', 'Terapis']];
+const ROLE_LABELS = { customer: 'Pelanggan', staff: 'Staf', admin: 'Admin' };
+const PROFILE_PATHS = { customer: '/pelanggan/profil', staff: '/staff/profil' };
+
+function getAccountLinks(role) {
+  const links = [{ href: homeFor(role), label: 'Dashboard', Icon: LayoutDashboard }];
+  if (PROFILE_PATHS[role]) links.push({ href: PROFILE_PATHS[role], label: 'Profil Akun', Icon: User });
+  return links;
+}
+
+function getInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function getShortName(name, email) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  return parts[0] || email || 'Akun';
+}
+
+function UserAvatar({ name, size = 'sm' }) {
+  const initials = getInitials(name);
+  const sizeCls = size === 'md' ? 'h-9 w-9 text-sm' : 'h-7 w-7 text-xs';
+  return (
+    <span className={cx('flex shrink-0 items-center justify-center rounded-full bg-blush-100 font-semibold text-rose-700', sizeCls)} aria-hidden="true">
+      {initials || <User className={size === 'md' ? 'h-4 w-4' : 'h-3.5 w-3.5'} />}
+    </span>
+  );
+}
+
+function UserMenu({ user, onLogout }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef(null);
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+  const enterOnOpenRef = useRef(false);
+  const pathname = usePathname();
+  const triggerId = useId();
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    if (enterOnOpenRef.current) {
+      enterOnOpenRef.current = false;
+      menuRef.current?.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
+    }
+    const onDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+    };
+    const onDocKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onDocKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onDocKey);
+    };
+  }, [open]);
+
+  const onTriggerClick = (e) => {
+    if (!open && e.detail === 0) enterOnOpenRef.current = true;
+    setOpen((prev) => !prev);
+  };
+
+  const onTriggerKeyDown = (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (open) {
+        menuRef.current?.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
+      } else {
+        enterOnOpenRef.current = true;
+        setOpen(true);
+      }
+    }
+  };
+
+  const onMenuKeyDown = (e) => {
+    if (e.key === 'Tab') {
+      setOpen(false);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = [...(menuRef.current?.querySelectorAll('[role="menuitem"]') || [])];
+    if (!items.length) return;
+    e.preventDefault();
+    const idx = items.indexOf(document.activeElement);
+    const next = e.key === 'Home' ? 0
+      : e.key === 'End' ? items.length - 1
+        : idx < 0 ? 0
+          : (idx + (e.key === 'ArrowUp' ? -1 : 1) + items.length) % items.length;
+    items[next]?.focus({ preventScroll: true });
+  };
+
+  const roleLabel = ROLE_LABELS[user.role];
+  const itemCls = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-charcoal transition-colors hover:bg-blush-50 hover:text-rose-700 focus-visible:bg-blush-50 focus-visible:text-rose-700';
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        ref={triggerRef}
+        id={triggerId}
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={onTriggerClick}
+        onKeyDown={onTriggerKeyDown}
+        className={cx(
+          'inline-flex items-center gap-2 rounded-full border border-blush-200 bg-white px-2.5 py-1.5 transition-colors hover:bg-blush-50',
+          open && 'border-rose-600 bg-blush-50',
+        )}
+      >
+        <UserAvatar name={user.name} />
+        <span className="max-w-[120px] truncate text-sm font-medium text-charcoal">
+          {getShortName(user.name, user.email)}
+        </span>
+        <ChevronDown className={cx('h-4 w-4 shrink-0 text-mist transition-transform', open && 'rotate-180')} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-labelledby={triggerId}
+          onKeyDown={onMenuKeyDown}
+          className="absolute right-0 z-50 mt-2 w-60 rounded-2xl border border-blush-100 bg-white p-1.5 shadow-soft"
+        >
+          <div className="mb-1 border-b border-blush-100 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="truncate text-sm font-semibold text-charcoal">{user.name || 'Pengguna'}</p>
+              {roleLabel && (
+                <span className="shrink-0 rounded-full bg-blush-50 px-2 py-0.5 text-[11px] font-medium text-rose-700">
+                  {roleLabel}
+                </span>
+              )}
+            </div>
+            {user.email && <p className="mt-0.5 truncate text-xs text-mist">{user.email}</p>}
+          </div>
+
+          {getAccountLinks(user.role).map(({ href, label, Icon }) => (
+            <Link key={href} href={href} role="menuitem" onClick={() => setOpen(false)} className={itemCls}>
+              <Icon className="h-4 w-4 shrink-0 text-mist" aria-hidden="true" />
+              {label}
+            </Link>
+          ))}
+
+          <hr className="my-1 border-t border-blush-100" />
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => { setOpen(false); onLogout(); }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 transition-colors hover:bg-red-50 focus-visible:bg-red-50"
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Keluar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function PublicLayout({ children }) {
   const { user, logout } = useAuth();
@@ -28,6 +196,10 @@ export function PublicLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const nav = (to) => router.push(to);
+  const handleLogout = async () => {
+    await logout();
+    nav('/');
+  };
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => { api.get('/salon').then((r) => setSalon(r.data)).catch(() => { }); }, []);
 
@@ -52,10 +224,7 @@ export function PublicLayout({ children }) {
           </nav>
           <div className="hidden items-center gap-2 md:flex">
             {user ? (
-              <>
-                <Button size="sm" variant="soft" onClick={() => nav(homeFor(user.role))}>Dashboard</Button>
-                <Button size="sm" variant="ghost" onClick={() => { logout(); nav('/'); }}>Keluar</Button>
-              </>
+              <UserMenu user={user} onLogout={handleLogout} />
             ) : (
               <>
                 <Button size="sm" variant="ghost" onClick={() => nav('/masuk')}>Masuk</Button>
@@ -84,14 +253,46 @@ export function PublicLayout({ children }) {
                   {l}
                 </NavLink>
               ))}
+
+              {user && (
+                <div className="mt-4 border-t border-blush-100 pt-4">
+                  <div className="mb-2 flex items-center gap-3 rounded-2xl bg-blush-50/70 px-3 py-2.5">
+                    <UserAvatar name={user.name} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-charcoal">{user.name || 'Pengguna'}</p>
+                      <div className="flex items-center gap-1.5">
+                        {ROLE_LABELS[user.role] && (
+                          <span className="shrink-0 text-xs font-medium text-rose-700">{ROLE_LABELS[user.role]}</span>
+                        )}
+                        {user.email && <span className="truncate text-xs text-mist">· {user.email}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  {getAccountLinks(user.role).map(({ href, label, Icon }) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setOpen(false)}
+                      className="flex w-full items-center gap-2.5 rounded-2xl px-4 py-2.5 text-sm font-medium text-charcoal transition-colors hover:bg-blush-50 hover:text-rose-700"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-mist" aria-hidden="true" />
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </nav>
 
             <div className="mt-auto space-y-2 border-t border-blush-100 p-4">
               {user ? (
-                <>
-                  <Button size="sm" variant="soft" className="w-full justify-center" onClick={() => nav(homeFor(user.role))}>Dashboard</Button>
-                  <Button size="sm" variant="outline" className="w-full justify-center" onClick={() => { logout(); nav('/'); }}>Keluar</Button>
-                </>
+                <button
+                  type="button"
+                  onClick={() => { setOpen(false); handleLogout(); }}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50/60 px-4 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-100"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Keluar
+                </button>
               ) : (
                 <>
                   <Button size="sm" variant="outline" className="w-full justify-center" onClick={() => nav('/masuk')}>Masuk</Button>
