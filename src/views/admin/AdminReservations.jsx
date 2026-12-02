@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, CheckCheck, ClipboardList, Eye, Search, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { api, parseError } from '../../api/client.js';
+import DatePicker from '../../components/DatePicker.jsx';
 import RescheduleModal from '../../components/RescheduleModal.jsx';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PaymentBadge, Select, Spinner, StatusBadge } from '../../components/ui.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -40,6 +41,7 @@ export default function AdminReservations() {
   };
 
   const setFilter = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPage(1); };
+  const setDateFilter = (k) => (v) => { setF({ ...f, [k]: v }); setPage(1); };
   const openDetail = async (id) => { try { setDetail((await api.get(`/reservations/${id}`)).data); } catch (e) { toast.error(parseError(e).message); } };
   const doStatus = async () => {
     setBusy(true);
@@ -73,16 +75,16 @@ export default function AdminReservations() {
   return (
     <>
       <PageHeader title="Manajemen reservasi" subtitle="Cari, filter, konfirmasi, batalkan, atau ubah jadwal. Perubahan jadwal dicek ulang agar tidak bentrok." />
-      <Card className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="relative sm:col-span-2"><Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-mist" aria-hidden /><Input aria-label="Cari" className="pl-10" placeholder="Cari kode atau nama pelanggan…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
-        <Field label="Dari"><Input type="date" value={f.from} onChange={setFilter('from')} /></Field>
-        <Field label="Sampai"><Input type="date" value={f.to} min={f.from || undefined} onChange={setFilter('to')} /></Field>
+      <Card className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="relative sm:col-span-2"><Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-mist" aria-hidden /><Input aria-label="Cari" className="pl-10" placeholder="Cari kode atau nama pelanggan…" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} /></div>
+        <Field label="Dari"><DatePicker clearable value={f.from} onChange={setDateFilter('from')} /></Field>
+        <Field label="Sampai"><DatePicker clearable value={f.to} min={f.from || undefined} onChange={setDateFilter('to')} /></Field>
         <Select aria-label="Layanan" value={f.service_id} onChange={setFilter('service_id')}><option value="">Semua layanan</option>{(services.data?.services || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
         <Select aria-label="Staf" value={f.staff_id} onChange={setFilter('staff_id')}><option value="">Semua staf</option>{(staff.data?.staff || []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>
         <Select aria-label="Status" value={f.status} onChange={setFilter('status')}>
           <option value="">Semua status</option><option value="pending">Menunggu konfirmasi</option><option value="confirmed">Dikonfirmasi</option><option value="in_progress">Sedang berlangsung</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option>
         </Select>
-        <div className="flex gap-2"><Select aria-label="Pembayaran" value={f.payment_status} onChange={setFilter('payment_status')}><option value="">Semua pembayaran</option><option value="unpaid">Belum dibayar</option><option value="paid">Lunas</option><option value="refunded">Dikembalikan</option></Select><Button variant="ghost" onClick={() => { setF(EMPTY); setPage(1); }}>Reset</Button></div>
+        <div className="flex items-end gap-2"><Select aria-label="Pembayaran" value={f.payment_status} onChange={setFilter('payment_status')}><option value="">Semua pembayaran</option><option value="unpaid">Belum dibayar</option><option value="paid">Lunas</option><option value="refunded">Dikembalikan</option></Select><Button variant="ghost" onClick={() => { setF(EMPTY); setPage(1); }}>Reset</Button></div>
       </Card>
       {loading && !data ? <Spinner /> : error ? <ErrorState message={error} onRetry={reload} /> : list.length === 0 ? (
         <EmptyState icon={ClipboardList} title="Reservasi tidak ditemukan" text="Ubah kata kunci atau filter." />

@@ -1,7 +1,8 @@
 'use client';
 import { History as HistoryIcon } from 'lucide-react';
 import { useState } from 'react';
-import { Card, EmptyState, ErrorState, Field, Input, PageHeader, PaymentBadge, Select, Spinner, StatusBadge } from '../../components/ui.jsx';
+import DatePicker from '../../components/DatePicker.jsx';
+import { Card, EmptyState, ErrorState, Field, PageHeader, PaymentBadge, Select, Spinner, StatusBadge } from '../../components/ui.jsx';
 import { formatDate, rupiah } from '../../lib/format.js';
 import { useFetch } from '../../lib/useFetch.js';
 
@@ -12,9 +13,9 @@ export default function History() {
   return (
     <>
       <PageHeader title="Riwayat reservasi" subtitle="Reservasi yang sudah selesai atau dibatalkan." />
-      <Card className="mb-5 grid gap-4 sm:grid-cols-3">
-        <Field label="Dari tanggal"><Input type="date" value={f.from} max={f.to || undefined} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
-        <Field label="Sampai tanggal"><Input type="date" value={f.to} min={f.from || undefined} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
+      <Card className="mb-5 grid items-end gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <Field label="Dari tanggal"><DatePicker clearable value={f.from} max={f.to || undefined} onChange={(v) => setF({ ...f, from: v })} /></Field>
+        <Field label="Sampai tanggal"><DatePicker clearable value={f.to} min={f.from || undefined} onChange={(v) => setF({ ...f, to: v })} /></Field>
         <Field label="Status">
           <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
             <option value="">Semua</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option>

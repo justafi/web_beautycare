@@ -37,7 +37,7 @@ export function Field({ label, error, hint, children, className }) {
     </label>
   );
 }
-const inputCls = 'w-full rounded-xl border border-blush-200 bg-white px-4 py-2.5 text-sm text-charcoal placeholder:text-mist/70 focus:border-rose-600 focus:outline-none disabled:bg-stone-100';
+const inputCls = 'w-full min-h-[42px] rounded-xl border border-blush-200 bg-white px-4 py-2.5 text-sm text-charcoal placeholder:text-mist/70 focus:border-rose-600 focus:outline-none disabled:bg-stone-100';
 export const Input = forwardRef(({ className, ...p }, ref) => <input ref={ref} className={cx(inputCls, className)} {...p} />);
 export const Textarea = forwardRef(({ className, ...p }, ref) => <textarea ref={ref} rows={3} className={cx(inputCls, className)} {...p} />);
 export const Select = forwardRef(({ className, children, ...p }, ref) => <select ref={ref} className={cx(inputCls, className)} {...p}>{children}</select>);
@@ -112,7 +112,7 @@ export function ConfirmDialog({ open, title, message, confirmText = 'Ya, lanjutk
 export const PageHeader = ({ title, subtitle, actions }) => (
   <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
     <div>
-      <h1 className="text-3xl sm:text-4xl">{title}</h1>
+      <h1 className="text-3xl font-bold text-charcoal sm:text-4xl">{title}</h1>
       {subtitle && <p className="mt-1 text-sm text-mist">{subtitle}</p>}
     </div>
     {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -146,8 +146,8 @@ export const StatCard = ({ icon: Icon, label, value, hint }) => (
   <Card className="flex items-center gap-4">
     <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blush-100 text-rose-700"><Icon className="h-6 w-6" aria-hidden /></span>
     <div className="min-w-0">
-      <p className="truncate text-sm text-mist">{label}</p>
-      <p className="font-display text-3xl leading-tight">{value}</p>
+      <p className="truncate text-sm font-medium text-mist">{label}</p>
+      <p className="font-display text-2xl font-bold leading-tight text-charcoal sm:text-3xl">{value}</p>
       {hint && <p className="text-xs text-mist">{hint}</p>}
     </div>
   </Card>

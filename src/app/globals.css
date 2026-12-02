@@ -8,4 +8,73 @@
   h1, h2, h3 { @apply font-display font-semibold tracking-tight; }
   :focus-visible { outline: 2px solid #A25A6B; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+  /* ── Date / time input cross-browser consistency ── */
+  input[type="date"],
+  input[type="time"] {
+    @apply font-sans text-sm text-charcoal;
+    min-height: 42px;
+    line-height: 1.5;
+    color-scheme: light;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  /* Keep the native calendar icon visible and themed */
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.65;
+    padding: 4px;
+    margin-left: 4px;
+    border-radius: 6px;
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  input[type="date"]:hover::-webkit-calendar-picker-indicator,
+  input[type="time"]:hover::-webkit-calendar-picker-indicator {
+    opacity: 1;
+    background-color: #FDF1F3;
+  }
+  input[type="date"]:focus::-webkit-calendar-picker-indicator,
+  input[type="time"]:focus::-webkit-calendar-picker-indicator {
+    opacity: 1;
+    background-color: #F9E3E7;
+  }
+  /* Normalize inner date segments (Safari / Chrome) */
+  input[type="date"]::-webkit-datetime-edit,
+  input[type="time"]::-webkit-datetime-edit {
+    padding: 0;
+    margin: 0;
+    line-height: 1.5;
+  }
+  input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+  input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+    margin: 0;
+  }
+  input[type="date"]::-webkit-datetime-edit-text,
+  input[type="time"]::-webkit-datetime-edit-text {
+    color: #6F6568;
+    padding: 0 1px;
+  }
+  input[type="date"]::-webkit-datetime-edit-month-field,
+  input[type="date"]::-webkit-datetime-edit-day-field,
+  input[type="date"]::-webkit-datetime-edit-year-field,
+  input[type="time"]::-webkit-datetime-edit-hour-field,
+  input[type="time"]::-webkit-datetime-edit-minute-field {
+    padding: 1px 2px;
+    border-radius: 3px;
+  }
+  input[type="date"]::-webkit-datetime-edit-month-field:focus,
+  input[type="date"]::-webkit-datetime-edit-day-field:focus,
+  input[type="date"]::-webkit-datetime-edit-year-field:focus,
+  input[type="time"]::-webkit-datetime-edit-hour-field:focus,
+  input[type="time"]::-webkit-datetime-edit-minute-field:focus {
+    background-color: #FDF1F3;
+    color: #A25A6B;
+    outline: none;
+  }
 }

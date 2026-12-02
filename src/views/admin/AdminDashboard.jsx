@@ -25,10 +25,10 @@ export default function AdminDashboard() {
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-2xl">Reservasi</h2>
+            <h2 className="text-2xl font-bold text-charcoal">Reservasi</h2>
             <div className="flex gap-1 rounded-full bg-blush-50 p-1" role="group" aria-label="Periode grafik">
               {[['daily', '14 hari'], ['monthly', '6 bulan']].map(([k, l]) => (
-                <button key={k} onClick={() => setPeriod(k)} aria-pressed={period === k} className={cx('rounded-full px-3 py-1 text-sm', period === k ? 'bg-white shadow-soft' : 'text-mist')}>{l}</button>
+                <button key={k} onClick={() => setPeriod(k)} aria-pressed={period === k} className={cx('rounded-full px-3 py-1 text-sm transition-colors', period === k ? 'bg-white font-semibold text-charcoal shadow-soft' : 'font-medium text-mist hover:text-charcoal')}>{l}</button>
               ))}
             </div>
           </div>
@@ -45,12 +45,12 @@ export default function AdminDashboard() {
           </div>
         </Card>
         <Card>
-          <h2 className="mb-4 text-2xl">Layanan terpopuler</h2>
+          <h2 className="mb-4 text-2xl font-bold text-charcoal">Layanan terpopuler</h2>
           {popular.length === 0 ? <p className="text-sm text-mist">Belum ada data.</p> : (
             <ul className="space-y-4">
               {popular.map((p) => (
                 <li key={p.name}>
-                  <div className="flex justify-between text-sm"><span>{p.name}</span><span className="text-mist">{p.total}×</span></div>
+                  <div className="flex justify-between text-sm"><span className="font-semibold text-charcoal">{p.name}</span><span className="font-semibold text-rose-700">{p.total}×</span></div>
                   <div className="mt-1 h-2 rounded-full bg-blush-50"><div className="h-2 rounded-full bg-rose" style={{ width: `${(p.total / max) * 100}%` }} /></div>
                 </li>
               ))}
@@ -58,14 +58,14 @@ export default function AdminDashboard() {
           )}
         </Card>
       </div>
-      <h2 className="mb-3 mt-8 text-2xl">Jadwal pelayanan hari ini</h2>
+      <h2 className="mb-3 mt-6 text-2xl font-bold text-charcoal">Jadwal pelayanan hari ini</h2>
       {schedule.length === 0 ? <EmptyState icon={CalendarCheck} title="Tidak ada jadwal hari ini" /> : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[40rem] text-left text-sm">
-            <thead className="bg-blush-50 text-mist"><tr><th className="px-4 py-3">Jam</th><th className="px-4 py-3">Pelanggan</th><th className="px-4 py-3">Layanan</th><th className="px-4 py-3">Terapis</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Bayar</th></tr></thead>
+            <thead className="bg-blush-50 text-charcoal/80"><tr><th className="px-4 py-3 font-semibold">Jam</th><th className="px-4 py-3 font-semibold">Pelanggan</th><th className="px-4 py-3 font-semibold">Layanan</th><th className="px-4 py-3 font-semibold">Terapis</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 font-semibold">Bayar</th></tr></thead>
             <tbody className="divide-y divide-blush-100">
               {schedule.map((r) => (
-                <tr key={r.id}><td className="px-4 py-3">{r.start_time}–{r.end_time}</td><td className="px-4 py-3">{r.customer_name}</td><td className="px-4 py-3">{r.service_name}</td><td className="px-4 py-3">{r.staff_name}</td><td className="px-4 py-3"><StatusBadge status={r.status} /></td><td className="px-4 py-3"><PaymentBadge status={r.payment_status} /></td></tr>
+                <tr key={r.id}><td className="whitespace-nowrap px-4 py-3 font-semibold text-charcoal">{r.start_time}–{r.end_time}</td><td className="px-4 py-3 font-semibold text-charcoal">{r.customer_name}</td><td className="px-4 py-3 font-medium text-charcoal">{r.service_name}</td><td className="px-4 py-3 text-mist">{r.staff_name}</td><td className="px-4 py-3"><StatusBadge status={r.status} /></td><td className="px-4 py-3"><PaymentBadge status={r.payment_status} /></td></tr>
               ))}
             </tbody>
           </table>

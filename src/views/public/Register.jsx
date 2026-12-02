@@ -57,7 +57,7 @@ export default function Register() {
   };
 
   return (
-    <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center px-4 py-10">
+    <div className="mx-auto grid min-h-[calc(100dvh-18rem)] max-w-md place-items-center px-4 py-6">
       <Card className="w-full p-8">
         <h1 className="text-4xl">Buat akun</h1>
         <p className="mt-1 text-sm text-mist">Daftar sebagai pelanggan untuk mulai reservasi.</p>

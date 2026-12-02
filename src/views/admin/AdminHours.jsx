@@ -2,6 +2,7 @@
 import { CalendarOff, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api, parseError } from '../../api/client.js';
+import DatePicker from '../../components/DatePicker.jsx';
 import { Button, Card, ConfirmDialog, ErrorState, Field, Input, PageHeader, Spinner } from '../../components/ui.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { DAY_NAMES, formatDate } from '../../lib/format.js';
@@ -89,8 +90,8 @@ export default function AdminHours() {
 
       <Card className="mt-6">
         <h2 className="mb-4 text-2xl">Hari libur</h2>
-        <form onSubmit={addHoliday} className="mb-4 grid gap-3 sm:grid-cols-[12rem_1fr_auto]">
-          <Input type="date" aria-label="Tanggal libur" value={hol.date} onChange={(e) => setHol({ ...hol, date: e.target.value })} />
+        <form onSubmit={addHoliday} className="mb-4 grid items-end gap-3 sm:grid-cols-[13rem_1fr_auto]">
+          <DatePicker clearable aria-label="Tanggal libur" value={hol.date} onChange={(v) => setHol({ ...hol, date: v })} />
           <Input aria-label="Nama hari libur" placeholder="Nama hari libur" maxLength={100} value={hol.name} onChange={(e) => setHol({ ...hol, name: e.target.value })} />
           <Button type="submit" variant="outline"><Plus className="h-4 w-4" />Tambah</Button>
         </form>

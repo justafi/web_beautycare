@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { api, parseError } from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { addDays, formatDate, todayWIB } from '../lib/format.js';
-import { Button, Field, Input, Modal, Select, Spinner } from './ui.jsx';
+import DatePicker from './DatePicker.jsx';
+import { Button, Field, Modal, Select, Spinner } from './ui.jsx';
 
 export default function RescheduleModal({ reservation, canChangeStaff, onClose, onDone }) {
   const toast = useToast();
@@ -49,7 +50,7 @@ export default function RescheduleModal({ reservation, canChangeStaff, onClose, 
               </Select>
             </Field>
           )}
-          <Field label="Tanggal baru"><Input type="date" min={todayWIB()} max={addDays(todayWIB(), 365)} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="Tanggal baru"><DatePicker min={todayWIB()} max={addDays(todayWIB(), 365)} value={date} onChange={(v) => v && setDate(v)} /></Field>
           <div>
             <p className="mb-1.5 text-sm font-medium">Waktu tersedia</p>
             {loading ? <Spinner label="Mencari slot…" /> : slots.length === 0 ? (

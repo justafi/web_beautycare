@@ -42,7 +42,7 @@ export default function Login() {
   };
 
   return (
-    <div className="mx-auto grid min-h-[70vh] max-w-md place-items-center px-4 py-10">
+    <div className="mx-auto grid min-h-[calc(100dvh-18rem)] max-w-md place-items-center px-4 py-6">
       <Card className="w-full p-8">
         <h1 className="text-4xl">Masuk</h1>
         <p className="mt-1 text-sm text-mist">Masuk untuk membuat dan memantau reservasi.</p>

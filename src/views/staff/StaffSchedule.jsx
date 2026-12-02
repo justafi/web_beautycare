@@ -2,7 +2,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { api, parseError } from '../../api/client.js';
-import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Select, Spinner, StatCard, StatusBadge } from '../../components/ui.jsx';
+import DatePicker from '../../components/DatePicker.jsx';
+import { Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Select, Spinner, StatCard, StatusBadge } from '../../components/ui.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { addDays, formatDate, formatShort, todayWIB } from '../../lib/format.js';
 import { useFetch } from '../../lib/useFetch.js';
@@ -43,13 +44,13 @@ export default function StaffSchedule() {
         <StatCard icon={CalendarDays} label="Pelayanan hari ini" value={s ? s.today.total : '–'} hint={s ? `${s.today.done} selesai` : ''} />
         <StatCard icon={CalendarDays} label="Pelayanan minggu ini" value={s ? s.week.total : '–'} hint={s ? `${s.week.done} selesai · ${formatShort(s.week_range.start)}–${formatShort(s.week_range.end)}` : ''} />
       </div>
-      <Card className="mb-5 grid items-end gap-4 sm:grid-cols-[auto_1fr_1fr]">
-        <div className="flex items-center gap-1">
+      <Card className="mb-5 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[auto_minmax(11rem,1fr)_1fr]">
+        <div className="flex min-h-[42px] items-center gap-1 sm:col-span-2 lg:col-span-1">
           <Button variant="outline" size="sm" aria-label="Hari sebelumnya" onClick={() => setDate(addDays(date, -1))}><ChevronLeft className="h-4 w-4" /></Button>
           <Button variant="outline" size="sm" onClick={() => setDate(todayWIB())}>Hari ini</Button>
           <Button variant="outline" size="sm" aria-label="Hari berikutnya" onClick={() => setDate(addDays(date, 1))}><ChevronRight className="h-4 w-4" /></Button>
         </div>
-        <Field label="Tanggal"><Input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+        <Field label="Tanggal"><DatePicker value={date} onChange={(v) => v && setDate(v)} /></Field>
         <Field label="Status">
           <Select value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Semua</option><option value="pending">Menunggu konfirmasi</option><option value="confirmed">Dikonfirmasi</option>

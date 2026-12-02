@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
 import { addDays, todayWIB } from '../lib/format.js';
-import { Card, Field, Input, Select, Spinner } from './ui.jsx';
+import DatePicker from './DatePicker.jsx';
+import { Card, Field, Select, Spinner } from './ui.jsx';
 
 export default function SlotChecker({ services }) {
   const [serviceId, setServiceId] = useState('');
@@ -24,9 +25,9 @@ export default function SlotChecker({ services }) {
   return (
     <Card>
       <h2 className="text-3xl">Cek slot tersedia</h2>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+      <div className="mt-4 grid items-end gap-4 sm:grid-cols-2">
         <Field label="Layanan"><Select value={serviceId} onChange={(e) => setServiceId(e.target.value)}>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
-        <Field label="Tanggal"><Input type="date" min={todayWIB()} max={addDays(todayWIB(), 60)} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></Field>
+        <Field label="Tanggal"><DatePicker min={todayWIB()} max={addDays(todayWIB(), 60)} value={date} onChange={(v) => v && setDate(v)} /></Field>
       </div>
       <div className="mt-4">
         {loading ? <Spinner label="Mencari slot…" /> : !slots?.length ? (

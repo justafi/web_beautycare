@@ -32,7 +32,7 @@ export function PublicLayout({ children }) {
   useEffect(() => { api.get('/salon').then((r) => setSalon(r.data)).catch(() => {}); }, []);
   const link = ({ isActive }) => cx('rounded-full px-3 py-1.5 text-sm', isActive ? 'bg-blush-100 text-rose-700' : 'text-mist hover:text-charcoal');
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b border-blush-100 bg-cream/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
           <Logo />
@@ -84,8 +84,8 @@ export function PublicLayout({ children }) {
 function Footer({ salon }) {
   const s = salon?.salon;
   return (
-    <footer className="mt-16 border-t border-blush-100 bg-white">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-3">
+    <footer className="mt-10 border-t border-blush-100 bg-white">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:grid-cols-3">
         <div>
           <Logo />
           <p className="mt-3 text-sm text-mist">{s?.tagline || 'Salon dan klinik kecantikan.'}</p>
@@ -160,12 +160,12 @@ export function DashboardLayout({ role, children }) {
   const items = MENUS[role];
   const item = ({ isActive }) => cx('flex items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium', isActive ? 'bg-blush-100 text-rose-700' : 'text-mist hover:bg-blush-50 hover:text-charcoal');
   const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="p-5"><Logo to="/" /><p className="mt-1 text-xs text-mist">{TITLES[role]}</p></div>
-      <nav className="flex-1 space-y-1 px-3" aria-label="Menu dashboard">
+    <div className="flex min-h-full flex-col">
+      <div className="px-5 pb-3 pt-5"><Logo to="/" /><p className="mt-1 text-xs text-mist">{TITLES[role]}</p></div>
+      <nav className="space-y-1 px-3" aria-label="Menu dashboard">
         {items.map(([to, label, Icon, end]) => <NavLink key={to} to={to} end={end} className={item}><Icon className="h-4 w-4" aria-hidden />{label}</NavLink>)}
       </nav>
-      <div className="border-t border-blush-100 p-4">
+      <div className="mt-6 border-t border-blush-100 p-4">
         <p className="truncate text-sm font-medium">{user?.name}</p>
         <p className="truncate text-xs text-mist">{user?.email}</p>
         <Button variant="outline" size="sm" className="mt-3 w-full" onClick={() => { logout(); nav('/'); }}><LogOut className="h-4 w-4" />Keluar</Button>
@@ -173,8 +173,8 @@ export function DashboardLayout({ role, children }) {
     </div>
   );
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-blush-100 bg-white lg:block">{sidebar}</aside>
+    <div className="min-h-dvh lg:flex">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r border-blush-100 bg-white lg:block">{sidebar}</aside>
       <div className="flex items-center justify-between border-b border-blush-100 bg-white px-4 py-3 lg:hidden">
         <Logo to="/" />
         <button onClick={() => setOpen(true)} aria-label="Buka menu" className="rounded-full p-2"><Menu className="h-6 w-6" /></button>
@@ -188,7 +188,7 @@ export function DashboardLayout({ role, children }) {
           </aside>
         </div>
       )}
-      <main className="min-w-0 flex-1 p-4 sm:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-7">{children}</main>
     </div>
   );
 }

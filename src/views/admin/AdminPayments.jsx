@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock, Download, Receipt, RotateCcw, Wallet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { api, parseError } from '../../api/client.js';
+import DatePicker from '../../components/DatePicker.jsx';
 import { Button, Card, EmptyState, ErrorState, Field, Input, Modal, PageHeader, Pagination, PaymentBadge, Select, Spinner, StatCard } from '../../components/ui.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { METHODS, formatDate, rupiah, todayWIB } from '../../lib/format.js';
@@ -34,6 +35,7 @@ export default function AdminPayments() {
   };
 
   const setFilter = (k) => (e) => { setF({ ...f, [k]: e.target.value }); setPage(1); };
+  const setDateFilter = (k) => (v) => { setF({ ...f, [k]: v }); setPage(1); };
   const open = (p) => { setErrors({}); setEdit({ id: p.id, code: p.code, amount: p.amount, discount: p.discount, method: p.method || 'cash', status: p.status === 'unpaid' ? 'paid' : p.status, note: p.note || '' }); };
   const save = async (e) => {
     e.preventDefault();
@@ -79,9 +81,9 @@ export default function AdminPayments() {
         <StatCard icon={Clock} label="Belum dibayar" value={sum ? rupiah(sum.pending_amount) : '–'} hint="Reservasi aktif/selesai, belum lunas" />
         <StatCard icon={RotateCcw} label="Dikembalikan" value={sum ? rupiah(sum.refunded) : '–'} />
       </div>
-      <Card className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Field label="Dari tanggal"><Input type="date" value={f.from} onChange={setFilter('from')} /></Field>
-        <Field label="Sampai tanggal"><Input type="date" value={f.to} min={f.from || undefined} onChange={setFilter('to')} /></Field>
+      <Card className="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Field label="Dari tanggal"><DatePicker clearable value={f.from} onChange={setDateFilter('from')} /></Field>
+        <Field label="Sampai tanggal"><DatePicker clearable value={f.to} min={f.from || undefined} onChange={setDateFilter('to')} /></Field>
         <Field label="Status"><Select value={f.status} onChange={setFilter('status')}><option value="">Semua</option><option value="unpaid">Belum dibayar</option><option value="paid">Lunas</option><option value="refunded">Dikembalikan</option></Select></Field>
         <Field label="Metode"><Select value={f.method} onChange={setFilter('method')}><option value="">Semua</option>{Object.entries(METHODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
       </Card>
